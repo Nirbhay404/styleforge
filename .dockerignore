@@ -13,3 +13,4 @@ experiments/**/output_*.png
 experiments/run1/
 experiments/experiment2/
 sample.py
+docs/

@@ -19,6 +19,19 @@ Arbitrary neural style transfer with Adaptive Instance Normalization
 The demo runs on Render's free plan, so it sleeps when idle; the first visit
 after a quiet spell can take up to a minute to load.
 
+## Screenshots
+
+![Home page with a before/after comparison](docs/screenshots/home.jpg)
+
+Upload a photo and a painting, choose how strong the style should be, and
+drag across the result to compare it with the original:
+
+![Studio with a photo, a painting and the stylized result](docs/screenshots/result.jpg)
+
+It also works on phones:
+
+<img src="docs/screenshots/phone.jpg" alt="StyleForge on a phone" width="300">
+
 ## Layout
 
 ```
@@ -29,6 +42,7 @@ train.py        trains the decoder
 app.py          Flask web app
 templates/      index.html
 examples/       optional gallery images: NAME_content.jpg, NAME_style.jpg, NAME_output.jpg
+docs/           screenshots used in this README
 experiments/    training output (checkpoints, previews, decoder_final.pth)
 vgg_normalised.pth   pretrained VGG-19 encoder weights
 ```
