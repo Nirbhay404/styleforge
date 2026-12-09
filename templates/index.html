@@ -240,8 +240,8 @@
                     <h3>Your photo</h3>
                     <label class="drop{% if content_image %} has-image{% endif %}" id="contentDrop">
                         {% if content_image %}<img src="{{ url_for('send_image', filename=content_image) }}" alt="Your photo">{% endif %}
-                        <span class="hint"><strong>Choose a photo</strong>or drop it here (JPG, PNG or WebP)</span>
-                        {{ form.content(accept="image/jpeg,image/png,image/webp", **{'aria-label': 'Your photo'}) }}
+                        <span class="hint"><strong>Choose a photo</strong>or drop it here (JPG, PNG, WebP or HEIC)</span>
+                        {{ form.content(accept="image/jpeg,image/png,image/webp,image/heic,image/heif", **{'aria-label': 'Your photo'}) }}
                     </label>
                     <div class="filename" id="contentName"></div>
                 </div>
@@ -250,8 +250,8 @@
                     <h3>Painting to copy</h3>
                     <label class="drop{% if style_image %} has-image{% endif %}" id="styleDrop">
                         {% if style_image %}<img src="{{ url_for('send_image', filename=style_image) }}" alt="Painting to copy">{% endif %}
-                        <span class="hint"><strong>Choose a painting</strong>or drop it here (JPG, PNG or WebP)</span>
-                        {{ form.style(accept="image/jpeg,image/png,image/webp", **{'aria-label': 'Painting to copy'}) }}
+                        <span class="hint"><strong>Choose a painting</strong>or drop it here (JPG, PNG, WebP or HEIC)</span>
+                        {{ form.style(accept="image/jpeg,image/png,image/webp,image/heic,image/heif", **{'aria-label': 'Painting to copy'}) }}
                     </label>
                     <div class="filename" id="styleName"></div>
                 </div>
@@ -366,6 +366,8 @@
             name.textContent = file.name;
             var img = drop.querySelector('img');
             if (!img) { img = document.createElement('img'); drop.insertBefore(img, drop.firstChild); }
+            // some browsers can't show HEIC photos; keep just the file name then (the server still converts it)
+            img.onerror = function () { img.remove(); drop.classList.remove('has-image'); };
             img.src = URL.createObjectURL(file);
             img.alt = file.name;
             drop.classList.add('has-image');
