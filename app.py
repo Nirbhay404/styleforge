@@ -60,6 +60,12 @@ def find_decoder():
     return candidates[0]
 
 
+# Images are resized so their shorter side is IMAGE_SIZE pixels before stylizing.
+# 256 keeps memory low enough for small servers; raise it (e.g. 512) for sharper results.
+IMAGE_SIZE = int(os.environ.get('IMAGE_SIZE', '256'))
+if os.environ.get('TORCH_THREADS'):
+    torch.set_num_threads(int(os.environ['TORCH_THREADS']))
+
 decoder_path = find_decoder()
 print('Using decoder:', decoder_path)
 
@@ -108,13 +114,13 @@ def prune_uploads():
 
 def style_transfer(content_image, style_image, encoder, decoder, alpha, device):
     transform = transforms.Compose([
-        transforms.Resize(512),
+        transforms.Resize(IMAGE_SIZE),  # shorter side -> IMAGE_SIZE, aspect ratio kept
         transforms.ToTensor()
     ])
     content_image = transform(content_image).unsqueeze(0).to(device)
     style_image = transform(style_image).unsqueeze(0).to(device)
 
-    with torch.no_grad():
+    with torch.inference_mode():
         content_feats = encoder(content_image, is_test=True)
         style_feats = encoder(style_image, is_test=True)
 

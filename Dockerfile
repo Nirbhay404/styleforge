@@ -20,8 +20,11 @@ RUN mkdir -p static/uploads && chown -R user:user static/uploads
 USER user
 ENV PORT=7860 \
     DECODER_PATH=experiments/full/decoder_final.pth \
-    UPLOAD_MAX_AGE=3600
+    UPLOAD_MAX_AGE=3600 \
+    WEB_THREADS=4 \
+    WEB_TIMEOUT=120
 EXPOSE 7860
 
 # one process keeps a single copy of the model in memory; threads serve requests in parallel
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 4 --timeout 120 app:app"]
+# (on small hosts also set WEB_THREADS=1, TORCH_THREADS=1 and MALLOC_ARENA_MAX=2)
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads ${WEB_THREADS} --timeout ${WEB_TIMEOUT} app:app"]
