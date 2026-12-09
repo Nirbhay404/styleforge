@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+.venv/
+venv/
+
+# uploaded images and generated results
+static/uploads/*
+!static/uploads/.gitkeep
+
+# training runs: keep only the final model the web app loads
+experiments/*
+!experiments/full/
+experiments/full/*
+!experiments/full/decoder_final.pth
+!experiments/full/args.txt

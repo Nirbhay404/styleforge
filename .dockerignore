@@ -1,0 +1,15 @@
+# only what the web app needs goes into the image
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+*.log
+content_data/
+style_data/
+static/uploads/*
+!static/uploads/.gitkeep
+experiments/**/optimizer_*.pth
+experiments/**/decoder_[0-9]*.pth
+experiments/**/output_*.png
+experiments/run1/
+experiments/experiment2/
+sample.py
