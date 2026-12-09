@@ -1,3 +1,6 @@
+import ctypes
+import ctypes.util
+import gc
 import os
 import secrets
 import time
@@ -9,7 +12,7 @@ from flask import Flask, render_template, send_from_directory
 from flask_wtf import FlaskForm
 from werkzeug.utils import secure_filename
 from wtforms import FileField, SubmitField, FloatField, HiddenField
-from PIL import Image
+from PIL import Image, ImageOps
 from torchvision import transforms
 
 from utils.models import VGGEncoder, Decoder
@@ -17,6 +20,13 @@ from utils.utils import adaptive_instance_normalization
 
 # utils.py lifts PIL's size limit for training; restore a limit for untrusted web uploads
 Image.MAX_IMAGE_PIXELS = 30_000_000
+
+# glibc's malloc_trim (Linux servers only) returns freed memory to the OS between requests
+try:
+    _libc = ctypes.CDLL(ctypes.util.find_library('c') or 'libc.so.6')
+    _libc.malloc_trim
+except (OSError, AttributeError):
+    _libc = None
 
 BASE_DIR = Path(__file__).resolve().parent
 # seconds an uploaded/generated image is kept; 0 (the default, for local use) keeps everything.
@@ -99,6 +109,28 @@ def existing_upload(name):
     return None
 
 
+def load_image(path):
+    """Open an upload already shrunk towards IMAGE_SIZE, upright, as RGB.
+
+    A 12-megapixel phone photo takes ~36 MB once decoded; for JPEGs, draft()
+    lets the decoder read it at 1/2, 1/4 or 1/8 scale instead, which is what
+    keeps memory low on small servers.
+    """
+    image = Image.open(path)
+    image.draft('RGB', (IMAGE_SIZE * 2, IMAGE_SIZE * 2))
+    image = ImageOps.exif_transpose(image)  # phone photos store rotation in EXIF
+    image = image.convert('RGB')
+    image.thumbnail((IMAGE_SIZE * 4, IMAGE_SIZE * 4))  # same for PNGs, which draft() can't shrink
+    return image
+
+
+def release_memory():
+    """Hand freed memory back to the OS after a request (glibc keeps it otherwise)."""
+    gc.collect()
+    if _libc is not None:
+        _libc.malloc_trim(0)
+
+
 def prune_uploads():
     """Delete uploads and results older than UPLOAD_MAX_AGE so a public server's disk doesn't fill."""
     if UPLOAD_MAX_AGE <= 0:
@@ -174,8 +206,8 @@ def index():
             try:
                 content_path = os.path.join(app.config['UPLOAD_FOLDER'], content_filename)
                 style_path = os.path.join(app.config['UPLOAD_FOLDER'], style_filename)
-                content_image = Image.open(content_path).convert('RGB')
-                style_image = Image.open(style_path).convert('RGB')
+                content_image = load_image(content_path)
+                style_image = load_image(style_path)
 
                 alpha = min(max(float(form.alpha.data), 0.0), 1.0)
                 form.alpha.data = alpha
@@ -189,6 +221,9 @@ def index():
             except Exception as e:
                 app.logger.exception('Style transfer failed')
                 error = 'One of these images couldn\'t be read. Try a different JPG or PNG.'
+            finally:
+                content_image = style_image = stylized_image = None
+                release_memory()
 
     return render_template('index.html', form=form, result_image=result_image,
                            content_image=content_filename, style_image=style_filename,
