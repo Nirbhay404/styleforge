@@ -21,13 +21,6 @@ from utils.utils import adaptive_instance_normalization
 # utils.py lifts PIL's size limit for training; restore a limit for untrusted web uploads
 Image.MAX_IMAGE_PIXELS = 30_000_000
 
-# iPhones (and some Android phones) save photos as HEIC/HEIF; pillow-heif teaches Pillow to open them
-try:
-    import pillow_heif
-    pillow_heif.register_heif_opener()
-except ImportError:
-    pillow_heif = None
-
 # glibc's malloc_trim (Linux servers only) returns freed memory to the OS between requests
 try:
     _libc = ctypes.CDLL(ctypes.util.find_library('c') or 'libc.so.6')
@@ -45,9 +38,8 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 app.config['UPLOAD_FOLDER'] = str(BASE_DIR / 'static' / 'uploads')
 # image formats accepted (as Pillow names them) and the extension each is saved with;
-# MPO is the multi-picture JPEG some phone cameras write; HEIF photos are converted to JPEG
-# on upload, because most browsers can't display HEIC
-app.config['ALLOWED_FORMATS'] = {'JPEG': 'jpg', 'MPO': 'jpg', 'PNG': 'png', 'WEBP': 'webp', 'HEIF': 'jpg'}
+# MPO is the multi-picture JPEG some phone cameras write
+app.config['ALLOWED_FORMATS'] = {'JPEG': 'jpg', 'MPO': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB per request
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -97,21 +89,13 @@ encoder.eval()
 decoder.eval()
 
 
-def image_format(path):
-    """The Pillow format name of an image file judged by its contents, or None if it can't be opened."""
+def image_extension(path):
+    """The right extension for an image file judged by its contents, or None if it isn't one we take."""
     try:
         with Image.open(path) as image:
-            return image.format
+            return app.config['ALLOWED_FORMATS'].get(image.format)
     except Exception:
         return None
-
-
-def heif_to_jpeg(src, dest):
-    """Convert a HEIC/HEIF photo to an upright JPEG no bigger than the app will use."""
-    with Image.open(src) as image:
-        image = ImageOps.exif_transpose(image).convert('RGB')
-        image.thumbnail((IMAGE_SIZE * 4, IMAGE_SIZE * 4))
-        image.save(dest, 'JPEG', quality=92)
 
 
 def save_upload(file_storage):
@@ -125,23 +109,12 @@ def save_upload(file_storage):
     stem = secure_filename(file_storage.filename).rsplit('.', 1)[0] or 'image'
     tmp_path = os.path.join(app.config['UPLOAD_FOLDER'], f'.incoming_{uuid.uuid4().hex}')
     file_storage.save(tmp_path)
-    fmt = image_format(tmp_path)
-    ext = app.config['ALLOWED_FORMATS'].get(fmt)
-    name = f'{uuid.uuid4().hex[:8]}_{stem}.{ext}'
-    dest = os.path.join(app.config['UPLOAD_FOLDER'], name)
-    try:
-        if ext is None:
-            return None
-        if fmt == 'HEIF':
-            heif_to_jpeg(tmp_path, dest)
-        else:
-            os.replace(tmp_path, dest)
-    except Exception:
-        app.logger.exception('Could not save upload')
+    ext = image_extension(tmp_path)
+    if ext is None:
+        os.remove(tmp_path)
         return None
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+    name = f'{uuid.uuid4().hex[:8]}_{stem}.{ext}'
+    os.replace(tmp_path, os.path.join(app.config['UPLOAD_FOLDER'], name))
     return name
 
 
@@ -243,9 +216,9 @@ def index():
         form.style_path.data = style_filename
 
         if not content_filename:
-            error = 'Add a photo to paint. It needs to be a JPG, PNG, WebP or HEIC image.'
+            error = 'Add a photo to paint. It needs to be a JPG, PNG or WebP image.'
         elif not style_filename:
-            error = 'Add a painting to copy the style from. It needs to be a JPG, PNG, WebP or HEIC image.'
+            error = 'Add a painting to copy the style from. It needs to be a JPG, PNG or WebP image.'
         else:
             try:
                 content_path = os.path.join(app.config['UPLOAD_FOLDER'], content_filename)
@@ -264,7 +237,7 @@ def index():
                 result_image = result_filename
             except Exception as e:
                 app.logger.exception('Style transfer failed')
-                error = 'One of these images couldn\'t be read. Try a different JPG, PNG, WebP or HEIC image.'
+                error = 'One of these images couldn\'t be read. Try a different JPG, PNG or WebP image.'
             finally:
                 content_image = style_image = stylized_image = None
                 release_memory()
