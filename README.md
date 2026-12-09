@@ -14,6 +14,11 @@ short_description: Paint a photo in the style of any picture (AdaIN)
 Arbitrary neural style transfer with Adaptive Instance Normalization
 (Huang & Belongie, 2017), served through a small Flask web app.
 
+**Live demo:** https://styleforge-sa9t.onrender.com
+
+The demo runs on Render's free plan, so it sleeps when idle; the first visit
+after a quiet spell can take up to a minute to load.
+
 ## Layout
 
 ```
@@ -72,3 +77,17 @@ Space (Docker SDK). `Procfile` is kept for Heroku-style hosts.
 docker build -t styleforge .
 docker run -p 7860:7860 styleforge
 ```
+
+### Render
+
+The live demo is a Render web service built from this repo's `Dockerfile`,
+and it redeploys on every push to `main`. To fit the free plan's 512 MB of
+memory it uses these environment variables:
+
+| Variable | Value | Why |
+|---|---|---|
+| `IMAGE_SIZE` | `256` | smaller images keep memory low (use `512` on a larger plan) |
+| `WEB_THREADS` | `1` | one request at a time |
+| `TORCH_THREADS` | `1` | one CPU thread for PyTorch |
+| `MALLOC_ARENA_MAX` | `2` | less memory lost to allocator overhead |
+| `WEB_TIMEOUT` | `300` | slow free-plan CPUs need longer per request |
