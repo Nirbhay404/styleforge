@@ -37,7 +37,9 @@ app = Flask(__name__)
 # a random key per start is fine for a single-process server; set SECRET_KEY to keep it stable
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 app.config['UPLOAD_FOLDER'] = str(BASE_DIR / 'static' / 'uploads')
-app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg'}
+# image formats accepted (as Pillow names them) and the extension each is saved with;
+# MPO is the multi-picture JPEG some phone cameras write
+app.config['ALLOWED_FORMATS'] = {'JPEG': 'jpg', 'MPO': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB per request
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -87,17 +89,32 @@ encoder.eval()
 decoder.eval()
 
 
-def allowed_file(filename):
-    return '.' in filename and \
-           filename.rsplit('.', 1)[1].lower() in app.config['ALLOWED_EXTENSIONS']
+def image_extension(path):
+    """The right extension for an image file judged by its contents, or None if it isn't one we take."""
+    try:
+        with Image.open(path) as image:
+            return app.config['ALLOWED_FORMATS'].get(image.format)
+    except Exception:
+        return None
 
 
 def save_upload(file_storage):
-    """Save an uploaded image under a unique name; returns the filename or None."""
-    if not (file_storage and file_storage.filename and allowed_file(file_storage.filename)):
+    """Save an uploaded image under a unique name; returns the filename or None.
+
+    The file's contents decide whether it is accepted, not its name: phones can
+    send a JPEG still called photo.heic, or a name with no extension at all.
+    """
+    if not (file_storage and file_storage.filename):
         return None
-    name = f'{uuid.uuid4().hex[:8]}_{secure_filename(file_storage.filename)}'
-    file_storage.save(os.path.join(app.config['UPLOAD_FOLDER'], name))
+    stem = secure_filename(file_storage.filename).rsplit('.', 1)[0] or 'image'
+    tmp_path = os.path.join(app.config['UPLOAD_FOLDER'], f'.incoming_{uuid.uuid4().hex}')
+    file_storage.save(tmp_path)
+    ext = image_extension(tmp_path)
+    if ext is None:
+        os.remove(tmp_path)
+        return None
+    name = f'{uuid.uuid4().hex[:8]}_{stem}.{ext}'
+    os.replace(tmp_path, os.path.join(app.config['UPLOAD_FOLDER'], name))
     return name
 
 
@@ -199,9 +216,9 @@ def index():
         form.style_path.data = style_filename
 
         if not content_filename:
-            error = 'Add a photo to paint. It needs to be a JPG or PNG.'
+            error = 'Add a photo to paint. It needs to be a JPG, PNG or WebP image.'
         elif not style_filename:
-            error = 'Add a painting to copy the style from. It needs to be a JPG or PNG.'
+            error = 'Add a painting to copy the style from. It needs to be a JPG, PNG or WebP image.'
         else:
             try:
                 content_path = os.path.join(app.config['UPLOAD_FOLDER'], content_filename)
@@ -220,7 +237,7 @@ def index():
                 result_image = result_filename
             except Exception as e:
                 app.logger.exception('Style transfer failed')
-                error = 'One of these images couldn\'t be read. Try a different JPG or PNG.'
+                error = 'One of these images couldn\'t be read. Try a different JPG, PNG or WebP image.'
             finally:
                 content_image = style_image = stylized_image = None
                 release_memory()

@@ -240,8 +240,8 @@
                     <h3>Your photo</h3>
                     <label class="drop{% if content_image %} has-image{% endif %}" id="contentDrop">
                         {% if content_image %}<img src="{{ url_for('send_image', filename=content_image) }}" alt="Your photo">{% endif %}
-                        <span class="hint"><strong>Choose a photo</strong>or drop it here (JPG or PNG)</span>
-                        {{ form.content(accept="image/png,image/jpeg", **{'aria-label': 'Your photo'}) }}
+                        <span class="hint"><strong>Choose a photo</strong>or drop it here (JPG, PNG or WebP)</span>
+                        {{ form.content(accept="image/jpeg,image/png,image/webp", **{'aria-label': 'Your photo'}) }}
                     </label>
                     <div class="filename" id="contentName"></div>
                 </div>
@@ -250,8 +250,8 @@
                     <h3>Painting to copy</h3>
                     <label class="drop{% if style_image %} has-image{% endif %}" id="styleDrop">
                         {% if style_image %}<img src="{{ url_for('send_image', filename=style_image) }}" alt="Painting to copy">{% endif %}
-                        <span class="hint"><strong>Choose a painting</strong>or drop it here (JPG or PNG)</span>
-                        {{ form.style(accept="image/png,image/jpeg", **{'aria-label': 'Painting to copy'}) }}
+                        <span class="hint"><strong>Choose a painting</strong>or drop it here (JPG, PNG or WebP)</span>
+                        {{ form.style(accept="image/jpeg,image/png,image/webp", **{'aria-label': 'Painting to copy'}) }}
                     </label>
                     <div class="filename" id="styleName"></div>
                 </div>
