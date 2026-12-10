@@ -4,7 +4,8 @@ name: Keep site awake
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # every 10 minutes, off the top of the hour when GitHub's scheduler is busiest
+    - cron: "3,13,23,33,43,53 * * * *"
   workflow_dispatch:
 
 jobs:
